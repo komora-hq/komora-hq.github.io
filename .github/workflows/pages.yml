@@ -1,0 +1,57 @@
+# Builds the demo from Komora's main branch, checks it in a browser, and publishes it on GitHub Pages.
+# In the repository's settings, under Pages, choose "GitHub Actions" as the source.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 4 * * 1' # Every Monday, to follow changes in the app.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: komora-hq/komora
+          ref: main
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build
+        run: ./build.sh
+        env:
+          KOMORA_APP: app
+          KOMORA_REF: HEAD
+      - name: Check every page in a browser
+        run: |
+          (cd .build/frontend && npx playwright install --with-deps chromium)
+          node scripts/serve.mjs 4173 &
+          sleep 1
+          node scripts/check.mjs http://localhost:4173
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
