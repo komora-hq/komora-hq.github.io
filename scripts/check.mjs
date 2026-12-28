@@ -5,7 +5,7 @@
 //   FRONTEND=.build/frontend node scripts/check.mjs [http://localhost:4173]
 //
 // Playwright comes from the app's own dev dependencies, in the copy that build.sh makes.
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
@@ -87,7 +87,24 @@ async function open(language, viewport) {
 async function settle(page) {
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(900) // Search by meaning and other pretend AI answers take a moment.
+  if (new URL(page.url()).pathname === '/items/new') {
+    // The demo puts in a sample photo and asks the AI, which fills in the name a while later.
+    await page.waitForFunction(() => document.querySelector('#title')?.value, null, { timeout: 15000 })
+    await page.waitForTimeout(1500)
+  }
 }
+
+/** What the pretend AI sees in each sample photo that the demo puts into "Add a thing". */
+const SAMPLE_TITLES = [
+  'Two-person dome tent',
+  'Cordless drill with battery',
+  'Acoustic guitar',
+  'Strategy board game',
+  'Home projector',
+  'Electric sewing machine',
+  'Yellow suitcase on wheels',
+  'Folding aluminium stepladder',
+]
 
 async function failures(page, language) {
   const found = await page.evaluate(() => window.__demoFailures.splice(0))
@@ -117,6 +134,7 @@ for (const language of ['en', 'uk']) {
     ['/c/sadova-12', 'community'],
     [`/items/${drill}`, 'thing'],
     ['/loans', 'loans'],
+    ['/items/new', 'add-thing'],
   ]) {
     await page.goto(base + path)
     await settle(page)
@@ -179,23 +197,51 @@ for (const language of ['en', 'uk']) {
     await page.screenshot({ path: `${shots}/en-desktop-loan-accepted.png`, fullPage: true })
   })
 
-  await step('add a thing with a photo, filled in by the AI', async () => {
+  let added = ''
+  await step('add a thing: the demo puts in a photo, and the AI fills in the form from it', async () => {
     await go(`/items/new?community=sadova-12`)
-    await page.locator('#add-photos').setInputFiles(resolve(frontend, 'public/demo-photos/tent.webp'))
-    await page.getByRole('button', { name: 'Fill in from photos' }).click()
-    await page.getByText("AI filled this in from your photos. Check that it's right.").waitFor({ timeout: 8000 })
-    await page.waitForTimeout(2500)
+    await page.locator('[role=group][aria-labelledby=photos] ul img').waitFor()
+    await page.getByText('We added a sample photo for you').waitFor()
+    await page.getByText("AI filled this in from your photos. Check that it's right.").waitFor({ timeout: 10000 })
+    await page.waitForTimeout(2000)
+    added = await page.locator('#title').inputValue()
+    if (!SAMPLE_TITLES.includes(added)) throw new Error(`the AI wrote "${added}", which is not about a sample photo`)
+    if (!(await page.locator('#description').inputValue())) throw new Error('no description')
     await page.screenshot({ path: `${shots}/en-desktop-add-thing-ai.png`, fullPage: true })
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await page.waitForURL(/\/items\/[0-9a-f-]{36}$/)
-    await page.getByRole('heading', { name: 'Folding camping chair' }).waitFor()
+    await page.getByRole('heading', { name: added }).waitFor()
+    if (await page.getByText('We added a sample photo for you').count()) throw new Error('note stays after leaving')
   })
 
   await step('the new thing is on the shelf and in my things', async () => {
-    await go(`/c/sadova-12?q=chair`)
-    await page.getByText('Folding camping chair').first().waitFor()
+    await go(`/c/sadova-12?q=${encodeURIComponent(added.split(' ')[0])}`)
+    await page.getByText(added).first().waitFor()
     await go(`/items`)
-    await page.getByText('Folding camping chair').first().waitFor()
+    await page.getByText(added).first().waitFor()
+  })
+
+  await step('another visit to "Add a thing" brings another photo', async () => {
+    await go(`/items/new`)
+    await page.getByText("AI filled this in from your photos. Check that it's right.").waitFor({ timeout: 10000 })
+    await page.waitForTimeout(2000)
+    const second = await page.locator('#title').inputValue()
+    if (!SAMPLE_TITLES.includes(second) || second === added) throw new Error(`got "${second}" after "${added}"`)
+  })
+
+  await step("the visitor's own photos get the general answer", async () => {
+    const title = await page.evaluate(async (bytes) => {
+      const body = new FormData()
+      body.append('file', new File([new Uint8Array(bytes)], 'my-photo.webp', { type: 'image/webp' }))
+      const photo = await (await fetch('/api/photos', { method: 'POST', body })).json()
+      const answer = await fetch('/api/items/suggestion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photos: [photo.id], language: 'en' }),
+      })
+      return (await answer.json()).title
+    }, [...readFileSync(resolve(frontend, 'public/demo-photos/tent.webp'))])
+    if (title !== 'Folding camping chair') throw new Error(`got "${title}"`)
   })
 
   await step('ask the community', async () => {

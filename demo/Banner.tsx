@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
+import { sampleAdded } from './autophoto'
 
 const REPOSITORY = 'https://github.com/komora-hq/komora'
 
@@ -10,6 +11,7 @@ const TEXTS = {
     short: 'Made-up people and things. Nothing is saved.',
     link: 'Komora on GitHub',
     signedOut: 'You stay signed in as Olena in the demo.',
+    sample: 'We added a sample photo for you, and the AI fills in the form from it. Remove it, or add photos of your own.',
   },
   uk: {
     demo: 'Демо',
@@ -17,6 +19,7 @@ const TEXTS = {
     short: 'Вигадані люди й речі. Нічого не зберігається.',
     link: 'Комора на GitHub',
     signedOut: 'У демо ви залишаєтеся в обліковому записі Олени.',
+    sample: 'Ми додали фото-приклад, і ШІ заповнює форму за ним. Його можна прибрати або додати власні фото.',
   },
 }
 
@@ -25,6 +28,7 @@ export function Banner({ signedOut }: { signedOut: boolean }) {
   const { i18n } = useTranslation()
   const texts = i18n.language?.startsWith('uk') ? TEXTS.uk : TEXTS.en
   const [showNote, setShowNote] = useState(signedOut)
+  const showSample = useSyncExternalStore(sampleAdded.subscribe, sampleAdded.get)
   useEffect(() => {
     if (!showNote) return
     const timer = setTimeout(() => setShowNote(false), 8000)
@@ -49,6 +53,11 @@ export function Banner({ signedOut }: { signedOut: boolean }) {
       >
         {texts.link}
       </a>
+      {showSample && (
+        <p role="status" className="mt-1 border-t border-[oklch(0.25_0.045_265)]/20 pt-1 font-medium">
+          {texts.sample}
+        </p>
+      )}
     </div>
   )
 }

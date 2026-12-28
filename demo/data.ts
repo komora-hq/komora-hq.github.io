@@ -850,7 +850,7 @@ export const NOTIFICATION_TEXTS: Record<Lang, Record<NotificationKind, string> &
   },
 }
 
-/** What the pretend AI service sees in any photo. */
+/** What the pretend AI service sees in a photo that the visitor uploaded themselves. */
 export const PHOTO_GUESS: Record<Lang, { title: string; description: string; categoryId: string }> = {
   en: {
     title: 'Folding camping chair',
@@ -861,6 +861,47 @@ export const PHOTO_GUESS: Record<Lang, { title: string; description: string; cat
     title: 'Розкладний туристичний стілець',
     description: 'Легкий розкладний стілець із підстаканником. Складається в чохол.',
     categoryId: 'outdoors',
+  },
+}
+
+type Guess = { title: string; description: string; categoryId: string }
+
+/**
+ * Sample photos that the demo puts into "Add a thing" by itself, in turn, and what the pretend AI
+ * service sees in each. The file names are those in /demo-photos/.
+ */
+export const SAMPLE_GUESSES: Record<string, Record<Lang, Guess>> = {
+  tent: {
+    en: { title: 'Two-person dome tent', description: 'An orange dome tent with guy lines and pegs. Good for a weekend of camping.', categoryId: 'outdoors' },
+    uk: { title: 'Двомісний намет', description: 'Помаранчевий намет-купол з відтяжками й кілочками. Підійде для походу на вихідні.', categoryId: 'outdoors' },
+  },
+  drill: {
+    en: { title: 'Cordless drill with battery', description: 'A teal cordless drill with a battery pack and a bit fitted. For drilling holes and driving screws.', categoryId: 'tools' },
+    uk: { title: 'Акумуляторний дриль-шуруповерт', description: 'Бірюзовий дриль з акумулятором і встановленим свердлом. Свердлить отвори й закручує шурупи.', categoryId: 'tools' },
+  },
+  guitar: {
+    en: { title: 'Acoustic guitar', description: 'A six-string acoustic guitar with a light wooden top. Looks well kept.', categoryId: 'music' },
+    uk: { title: 'Акустична гітара', description: 'Шестиструнна акустична гітара зі світлою дерев’яною декою. Виглядає доглянутою.', categoryId: 'music' },
+  },
+  'board-game': {
+    en: { title: 'Strategy board game', description: 'A board game with hexagonal tiles, dice and cards, for three or four players.', categoryId: 'games' },
+    uk: { title: 'Стратегічна настільна гра', description: 'Настільна гра з шестикутними плитками, кубиками й картками, на трьох-чотирьох гравців.', categoryId: 'games' },
+  },
+  projector: {
+    en: { title: 'Home projector', description: 'A compact white projector for films and slides. Needs a wall or a screen.', categoryId: 'electronics' },
+    uk: { title: 'Домашній проєктор', description: 'Компактний білий проєктор для фільмів і презентацій. Потрібна стіна або екран.', categoryId: 'electronics' },
+  },
+  'sewing-machine': {
+    en: { title: 'Electric sewing machine', description: 'A blue electric sewing machine for mending and simple sewing.', categoryId: 'home' },
+    uk: { title: 'Електрична швейна машинка', description: 'Синя електрична швейна машинка для ремонту одягу й простого шиття.', categoryId: 'home' },
+  },
+  suitcase: {
+    en: { title: 'Yellow suitcase on wheels', description: 'A large hard-shell suitcase with a telescopic handle and four wheels.', categoryId: 'outdoors' },
+    uk: { title: 'Жовта валіза на колесах', description: 'Велика валіза з твердим корпусом, висувною ручкою й чотирма колесами.', categoryId: 'outdoors' },
+  },
+  ladder: {
+    en: { title: 'Folding aluminium stepladder', description: 'A folding stepladder with wide steps, about two metres tall.', categoryId: 'tools' },
+    uk: { title: 'Розкладна алюмінієва драбина', description: 'Розкладна драбина з широкими сходинками, близько двох метрів заввишки.', categoryId: 'tools' },
   },
 }
 

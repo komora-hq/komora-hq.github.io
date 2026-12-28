@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { queryClient } from '@/api/queries'
 import '../main'
 import { Banner } from './Banner'
+import './autophoto' // Puts a sample photo into "Add a thing", for the AI to look at.
 import { setBackgroundListener } from './fake-api'
 
 // Neighbours answer during the visit: show their answers without waiting for the next refresh.

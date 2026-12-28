@@ -823,6 +823,8 @@ function deleteItem(id: string) {
 // Photos: uploads stay in the browser.
 
 const uploads = new Map<string, PhotoInfo>()
+/** Which sample photo an upload is, by its id. */
+const samples = new Map<string, string>()
 
 async function uploadPhoto(request: Request) {
   const form = await request.formData()
@@ -840,6 +842,9 @@ async function uploadPhoto(request: Request) {
     return fail(422, 'photo_unreadable')
   }
   const photo = { id: newId(), width, height }
+  // The demo names the sample photos it puts in by itself, so that the AI can "recognise" them.
+  const sample = /^demo-sample-(.+)\.webp$/.exec(file.name)?.[1]
+  if (sample && data.SAMPLE_GUESSES[sample]) samples.set(photo.id, sample)
   PHOTO_FILES[photo.id] = URL.createObjectURL(file)
   uploads.set(photo.id, photo)
   db.unsaved.add(photo.id)
@@ -850,7 +855,9 @@ function suggestFromPhotos(body: { photos: string[]; title?: string | null; lang
   if (!body.photos.length || body.photos.some((id) => !uploads.has(id) && !PHOTO_FILES[id])) {
     fail(404, 'not_found')
   }
-  const guess = data.PHOTO_GUESS[body.language] ?? data.PHOTO_GUESS.en
+  const sample = body.photos.map((id) => samples.get(id)).find(Boolean)
+  const guesses = sample ? data.SAMPLE_GUESSES[sample] : data.PHOTO_GUESS
+  const guess = guesses[body.language] ?? guesses.en
   const suggestion: data.DemoSuggestion = {
     id: newId(),
     owner: ME,
