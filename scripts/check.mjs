@@ -21,6 +21,8 @@ const drill = id('a000', 2)
 const tentLoan = id('b000', 5)
 const ladderLoan = id('b000', 1)
 const sewingRequest = id('c000', 2)
+const englishPractice = id('a000', 24) // Help, not a thing to borrow.
+const taxAdvice = id('a000', 25)
 
 const PAGES = [
   ['/', 'home'],
@@ -39,6 +41,7 @@ const PAGES = [
   [`/items/${ladder}`, null],
   [`/items/${drill}`, 'thing'],
   [`/items/${ladder}/edit`, null],
+  [`/items/${englishPractice}`, 'help'],
   ['/loans', 'loans'],
   [`/loans/${ladderLoan}`, 'loan'],
   [`/loans/${tentLoan}`, null],
@@ -144,18 +147,13 @@ for (const language of ['en', 'uk']) {
     }
   }
 
-  await step('accept a loan', async () => {
+  await step('the owner reads the note, sees the contacts and accepts', async () => {
     await go(`/loans/${tentLoan}`)
+    await page.getByText('Could I take it for a weekend in the mountains?').waitFor()
+    await page.getByRole('link', { name: '+44 20 5555 0104' }).waitFor()
+    await page.getByRole('link', { name: '@emma_wilson_demo in Telegram' }).waitFor()
     await page.getByRole('button', { name: 'Accept' }).click()
     await page.getByText('Agreed').first().waitFor()
-  })
-
-  await step('send a message and get an answer', async () => {
-    await page.getByRole('textbox').fill('Pick it up on Friday?')
-    await page.getByRole('button', { name: 'Send' }).click()
-    await page.getByText('Pick it up on Friday?').waitFor()
-    await page.waitForTimeout(4500)
-    await page.locator('text=/Sounds good|Thanks!|Perfect/').first().waitFor({ timeout: 5000 })
   })
 
   await step('mark a loan as returned', async () => {
@@ -170,9 +168,12 @@ for (const language of ['en', 'uk']) {
     const days = page.locator('[role=gridcell] button:not([disabled])')
     await days.nth(3).click()
     await days.nth(5).click()
+    await page.getByLabel('Note').fill('For a trip to the seaside.')
     await page.getByRole('button', { name: /^Ask for/ }).click()
     await page.waitForURL(/\/loans\//)
     await page.getByText('Waiting for an answer').first().waitFor()
+    await page.getByText('For a trip to the seaside.').waitFor()
+    await page.getByRole('link', { name: '+380 55 555 01 02' }).waitFor() // Taras's phone.
     await page.waitForTimeout(6500)
     await page.getByText('Agreed').first().waitFor({ timeout: 5000 })
     await page.screenshot({ path: `${shots}/en-desktop-loan-accepted.png`, fullPage: true })
@@ -222,6 +223,26 @@ for (const language of ['en', 'uk']) {
     await page.getByRole('button').filter({ hasText: /Join/ }).first().click()
     await page.waitForURL(/\/c\/book-club/)
     await page.getByText('Reading lamp').first().waitFor()
+  })
+
+  await step('help is offered, not lent', async () => {
+    await go(`/items/${taxAdvice}`)
+    await page.getByText('This is help, not a thing to borrow.').waitFor()
+    await page.getByRole('link', { name: 'WhatsApp' }).waitFor()
+    if (await page.getByRole('button', { name: 'Ask to borrow' }).count()) throw new Error('borrow form on help')
+  })
+
+  await step('without contacts, Komora asks for them before borrowing', async () => {
+    await go('/settings')
+    await page.getByLabel('Phone').fill('')
+    await page.getByLabel('Telegram username').fill('')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor()
+    await go(`/items/${drill}`)
+    await page.getByText('before you lend or borrow, add how people can reach you').waitFor()
+    await page.getByLabel('Telegram username').fill('@olena_koval_demo')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('button', { name: 'Ask to borrow' }).waitFor()
   })
 
   await step('sign out keeps the visitor in', async () => {

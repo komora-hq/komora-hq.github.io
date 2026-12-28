@@ -37,7 +37,9 @@ export const newId = () => crypto.randomUUID()
 
 // Categories, in the order the server gives them, with the words it uses to suggest one.
 
-export const CATEGORIES: { id: string; en: string; uk: string; hints: string }[] = [
+export type CategoryKind = 'thing' | 'help'
+
+export const CATEGORIES: { id: string; en: string; uk: string; hints: string; kind?: CategoryKind }[] = [
   { id: 'tools', en: 'Tools', uk: 'Інструменти', hints: 'drill saw ladder hammer screwdriver дриль пилка драбина ремонт молоток шуруповерт' },
   { id: 'garden', en: 'Garden', uk: 'Сад і город', hints: 'lawn mower shovel hose rake газонокосарка лопата полив граблі шланг' },
   { id: 'kitchen', en: 'Kitchen', uk: 'Кухня', hints: 'blender pot pan baking mixer kettle блендер посуд каструля сковорідка випічка міксер чайник' },
@@ -48,39 +50,71 @@ export const CATEGORIES: { id: string; en: string; uk: string; hints: string }[]
   { id: 'outdoors', en: 'Camping and travel', uk: 'Туризм і подорожі', hints: 'tent sleeping bag suitcase backpack намет палатка спальник валіза рюкзак' },
   { id: 'sport', en: 'Sport', uk: 'Спорт', hints: 'skis ball racket weights bike скейт лижі мяч ракетка гантелі' },
   { id: 'vehicles', en: 'Bikes and cars', uk: 'Велосипеди й авто', hints: 'bicycle bike pump roof rack car велосипед насос багажник авто' },
+  { id: 'moving', en: 'Moving and carrying', uk: 'Перевезення', hints: 'trailer hand truck pallets crates straps roof box moving boxes причіп візок піддони ящики стяжки автобокс коробки переїзд' },
   { id: 'children', en: 'For children', uk: 'Дітям', hints: 'pushchair cot car seat toys stroller коляска ліжечко автокрісло іграшки' },
   { id: 'games', en: 'Games', uk: 'Ігри', hints: 'board game games puzzle chess настільна гра ігри пазли шахи' },
   { id: 'books', en: 'Books', uk: 'Книжки', hints: 'book novel textbook guide книжка книга роман підручник путівник' },
   { id: 'music', en: 'Music', uk: 'Музика', hints: 'guitar keyboard microphone piano гітара синтезатор мікрофон піаніно' },
-  { id: 'party', en: 'Parties and costumes', uk: 'Свята й костюми', hints: 'costume decorations dress suit костюм прикраси святковий одяг сукня' },
+  { id: 'party', en: 'Events and parties', uk: 'Свята й події', hints: 'costume decorations dress suit grill banner костюм прикраси святковий одяг сукня мангал ролап' },
   { id: 'health', en: 'Health', uk: "Здоров'я", hints: 'crutches wheelchair inhaler милиці візок інгалятор' },
   { id: 'pets', en: 'Pets', uk: 'Тваринам', hints: 'pet carrier leash cage cat dog переноска повідець клітка кіт собака' },
+  { id: 'skills', kind: 'help', en: 'Skills and know-how', uk: 'Поради й навички', hints: 'bike care gardening cooking preserving repairs plants догляд город рецепти консервація ремонт рослини' },
+  { id: 'digital', kind: 'help', en: 'Digital help', uk: 'Цифрова допомога', hints: 'phone computer smartphone banking online safety смартфон комп’ютер банкінг кібергігієна налаштувати' },
+  { id: 'lessons', kind: 'help', en: 'Lessons', uk: 'Навчання', hints: 'language practice music lessons training photography video drawing lesson мовна практика уроки музики тренувань фотографія монтаж малювання урок' },
+  { id: 'recommendations', kind: 'help', en: 'Recommendations', uk: 'Рекомендації', hints: 'craftsmen services babysitter renting documents майстри сервіси няні оренда документи' },
+  { id: 'together', kind: 'help', en: 'Doing things together', uk: 'Разом', hints: 'club running partner hikes workshops volunteering клуби біг походи майстер-класи волонтерство' },
+  { id: 'advice', kind: 'help', en: 'Professional advice', uk: 'Консультації', hints: 'finance law tax taxes procurement consultation фінанси право податки закупівлі консультація' },
   { id: 'other', en: 'Other', uk: 'Інше', hints: '' },
 ]
 
 // People. The visitor is Olena, who runs this Komora and is in the most loans.
+
+export interface DemoContacts {
+  phone: string
+  telegram: string
+  whatsapp: string
+}
 
 export interface DemoPerson {
   id: string
   name: Text
   email: string
   onLeaderboard: boolean
+  /** Made up: 555 numbers, and usernames ending in _demo. */
+  contacts: DemoContacts
 }
 
-const person = (n: number, en: string, uk: string, email: string, onLeaderboard = true) => ({
+const person = (
+  n: number,
+  en: string,
+  uk: string,
+  email: string,
+  contacts: Partial<DemoContacts>,
+  onLeaderboard = true,
+): DemoPerson => ({
   id: uid('e000', n),
   name: { en, uk },
   email,
   onLeaderboard,
+  contacts: { phone: '', telegram: '', whatsapp: '', ...contacts },
 })
 
 export const PEOPLE = {
-  olena: person(1, 'Olena Koval', 'Олена Коваль', 'olena@example.org'),
-  taras: person(2, 'Taras Bondar', 'Тарас Бондар', 'taras@example.org'),
-  iryna: person(3, 'Iryna Melnyk', 'Ірина Мельник', 'iryna@example.org'),
-  emma: person(4, 'Emma Wilson', 'Емма Вілсон', 'emma@example.org'),
-  andrii: person(5, 'Andrii Shevchuk', 'Андрій Шевчук', 'andrii@example.org', false),
-  sofiia: person(6, 'Sofiia Tkachenko', 'Софія Ткаченко', 'sofiia@example.org'),
+  olena: person(1, 'Olena Koval', 'Олена Коваль', 'olena@example.org', {
+    telegram: 'olena_koval_demo',
+    phone: '+380 55 555 01 01',
+  }),
+  taras: person(2, 'Taras Bondar', 'Тарас Бондар', 'taras@example.org', { phone: '+380 55 555 01 02' }),
+  iryna: person(3, 'Iryna Melnyk', 'Ірина Мельник', 'iryna@example.org', { whatsapp: '+380 55 555 01 03' }),
+  emma: person(4, 'Emma Wilson', 'Емма Вілсон', 'emma@example.org', {
+    phone: '+44 20 5555 0104',
+    telegram: 'emma_wilson_demo',
+  }),
+  andrii: person(5, 'Andrii Shevchuk', 'Андрій Шевчук', 'andrii@example.org', { phone: '+380 55 555 01 05' }, false),
+  sofiia: person(6, 'Sofiia Tkachenko', 'Софія Ткаченко', 'sofiia@example.org', {
+    telegram: 'sofiia_tkachenko_demo',
+    whatsapp: '+380 55 555 01 06',
+  }),
 } satisfies Record<string, DemoPerson>
 
 export type PersonKey = keyof typeof PEOPLE
@@ -244,6 +278,8 @@ interface Thing {
   description?: Text
   photo?: PhotoInfo
   in?: string[]
+  /** When it was added, if not in the order of the list. */
+  hoursAgo?: number
 }
 
 const THINGS: Thing[] = [
@@ -497,6 +533,57 @@ const THINGS: Thing[] = [
     uses: 'читати вночі; світло біля крісла; read at night; light by the armchair',
     in: [BOOK_CLUB],
   },
+  // Help, which people offer rather than lend.
+  {
+    key: 'englishPractice',
+    owner: 'emma',
+    category: 'lessons',
+    title: { en: 'English conversation practice', uk: 'Розмовна англійська' },
+    otherNames: 'англійська, english, speaking, розмовна практика',
+    uses: 'практикувати англійську; підготуватися до співбесіди; practise English; prepare for an interview',
+    description: {
+      en: 'An hour a week over coffee, any level. I am a native speaker, not a teacher, so it is relaxed.',
+      uk: 'Година на тиждень за кавою, будь-який рівень. Я носійка мови, а не вчителька, тож без стресу.',
+    },
+    in: [HOME, WORK],
+    hoursAgo: 30,
+  },
+  {
+    key: 'taxAdvice',
+    owner: 'iryna',
+    category: 'advice',
+    title: { uk: 'Податки для ФОП: відповім на питання', en: 'Taxes for sole traders: ask me' },
+    otherNames: 'бухгалтер, податки, ФОП, accountant, taxes, tax return',
+    uses: 'заповнити декларацію; зареєструвати ФОП; fill in a tax return; register as a sole trader',
+    description: {
+      uk: 'Працюю бухгалтеркою. Можу підказати з декларацією чи групою ФОП, ввечері або на вихідних.',
+      en: 'I work as an accountant. Happy to help with a tax return or choosing a tax group, in the evening or at weekends.',
+    },
+    hoursAgo: 70,
+  },
+  {
+    key: 'phoneSetup',
+    owner: 'taras',
+    category: 'digital',
+    title: { uk: 'Налаштую смартфон батькам', en: 'Setting up a phone for your parents' },
+    otherNames: 'смартфон, телефон, допомога, phone, smartphone, setup',
+    uses: 'налаштувати телефон; встановити застосунки; set up a phone; install apps; video calls',
+    description: {
+      uk: 'Встановлю застосунки, відеодзвінки й великий шрифт. Терпляче поясню, як цим користуватися.',
+      en: 'I install the apps, video calls and a larger font, and patiently explain how to use them.',
+    },
+    hoursAgo: 120,
+  },
+  {
+    key: 'handTruck',
+    owner: 'taras',
+    category: 'moving',
+    title: { uk: 'Візок для переїзду', en: 'Hand truck' },
+    otherNames: 'візок, тачка, hand truck, dolly',
+    uses: 'перевезти коробки; переїзд; винести холодильник; move boxes; moving house; carry a fridge',
+    description: { uk: 'Витримує до 150 кг, колеса надувні.', en: 'Takes up to 150 kg, with pneumatic wheels.' },
+    hoursAgo: 200,
+  },
 ]
 
 export const ITEM_IDS: Record<string, string> = Object.fromEntries(
@@ -514,7 +601,7 @@ export const items = (): DemoItem[] =>
     description: thing.description ?? '',
     photos: thing.photo ? [thing.photo] : [],
     communities: thing.in ?? [HOME],
-    createdAt: hoursAgo(age * 48 + 1),
+    createdAt: hoursAgo(thing.hoursAgo ?? age * 48 + 1),
     deleted: false,
   }))
 
@@ -562,13 +649,6 @@ export const suggestions = (): DemoSuggestion[] => [
 
 // Loans.
 
-export interface DemoMessage {
-  id: string
-  author: PersonKey
-  text: Text
-  createdAt: string
-}
-
 export interface DemoLoan {
   id: string
   item: string
@@ -578,7 +658,8 @@ export interface DemoLoan {
   status: LoanStatus
   createdAt: string
   finishedAt: string | null
-  messages: DemoMessage[]
+  /** What the borrower wrote with the question. */
+  note: Text
 }
 
 let loanCount = 0
@@ -588,7 +669,7 @@ function loan(
   first: number,
   last: number,
   status: LoanStatus,
-  messages: [PersonKey, Text][] = [],
+  note: Text = '',
 ): DemoLoan {
   const id = uid('b000', ++loanCount)
   const askedAt = Date.now() - (Math.max(0, -first) * 24 + 3) * 3_600_000
@@ -602,12 +683,7 @@ function loan(
     status,
     createdAt: new Date(askedAt).toISOString(),
     finishedAt: isOpen ? null : hoursAgo(-last * 24),
-    messages: messages.map(([author, text], number) => ({
-      id: `${id}-m${number}`,
-      author,
-      text,
-      createdAt: new Date(askedAt + number * 600_000).toISOString(),
-    })),
+    note,
   }
 }
 
@@ -616,28 +692,26 @@ export const LOAN_IDS: Record<string, string> = {}
 export function loans(): DemoLoan[] {
   loanCount = 0
   const all: Record<string, DemoLoan> = {
-    ladderTaras: loan('ladder', 'taras', -1, 3, 'accepted', [
-      ['taras', { uk: 'Привіт! Хочу пофарбувати стелю. Можна зайти ввечері?', en: 'Hi! I want to paint the ceiling. Can I come by this evening?' }],
-      ['olena', { uk: 'Так, після 18:00. Квартира 34, третій поверх.', en: 'Yes, after 6 pm. Flat 34, third floor.' }],
-    ]),
+    ladderTaras: loan('ladder', 'taras', -1, 3, 'accepted', {
+      uk: 'Привіт! Хочу пофарбувати стелю. Можна зайти ввечері?',
+      en: 'Hi! I want to paint the ceiling. Can I come by this evening?',
+    }),
     projector: loan('projector', 'olena', -6, -2, 'accepted'), // Should be back already.
-    drillOlena: loan('drill', 'olena', 5, 6, 'requested', [
-      ['olena', { uk: 'Треба повісити дві полиці.', en: 'I need to put up two shelves.' }],
-    ]),
-    drillEmma: loan('drill', 'emma', 6, 7, 'requested', [
-      ['emma', { en: 'Hi! I have a wardrobe to put together.', uk: 'Привіт! Треба зібрати шафу.' }],
-    ]),
-    tentEmma: loan('tent', 'emma', 10, 12, 'requested', [
-      ['emma', { en: 'Could I take it for a weekend in the mountains?', uk: 'Можна взяти на вихідні в гори?' }],
-    ]),
-    potSofiia: loan('pot', 'sofiia', 2, 3, 'requested', [
-      ['sofiia', { uk: 'Варитиму борщ на день народження, гостей буде багато.', en: "I'm cooking borscht for a birthday, there will be lots of guests." }],
-    ]),
-    raclette: loan('raclette', 'taras', 7, 8, 'accepted'),
+    drillOlena: loan('drill', 'olena', 5, 6, 'requested', { uk: 'Треба повісити дві полиці.', en: 'I need to put up two shelves.' }),
+    drillEmma: loan('drill', 'emma', 6, 7, 'requested', { en: 'Hi! I have a wardrobe to put together.', uk: 'Привіт! Треба зібрати шафу.' }),
+    tentEmma: loan('tent', 'emma', 10, 12, 'requested', { en: 'Could I take it for a weekend in the mountains?', uk: 'Можна взяти на вихідні в гори?' }),
+    potSofiia: loan('pot', 'sofiia', 2, 3, 'requested', { uk: 'Варитиму борщ на день народження, гостей буде багато.', en: "I'm cooking borscht for a birthday, there will be lots of guests." }),
+    raclette: loan('raclette', 'taras', 7, 8, 'accepted', {
+      en: 'For a cheese evening with the neighbours on the third floor.',
+      uk: 'На сирну вечерю із сусідами з третього поверху.',
+    }),
     generator: loan('generator', 'emma', -9, -9, 'declined'),
     guitar: loan('guitar', 'iryna', -24, -18, 'returned'),
     drillBack: loan('drill', 'olena', -20, -19, 'returned'),
-    sewing: loan('sewing', 'iryna', -30, -28, 'returned'),
+    sewing: loan('sewing', 'iryna', -30, -28, 'returned', {
+      uk: 'Треба вкоротити штори у вітальні.',
+      en: 'I need to shorten the living room curtains.',
+    }),
     tentBack: loan('tent', 'emma', -45, -40, 'returned'),
     projectorEmma: loan('projector', 'emma', -50, -49, 'returned'),
     ladderAndrii: loan('ladder', 'andrii', -60, -58, 'returned'),
@@ -723,7 +797,6 @@ export type NotificationKind =
   | 'loan_declined'
   | 'loan_taken'
   | 'loan_cancelled'
-  | 'loan_message'
   | 'loan_overdue_borrower'
   | 'request_new'
   | 'request_offered'
@@ -757,7 +830,6 @@ export const NOTIFICATION_TEXTS: Record<Lang, Record<NotificationKind, string> &
     loan_declined: "{who} can't lend it, {dates}",
     loan_taken: 'Someone else will have it, {dates}. You can ask for other dates',
     loan_cancelled: '{who} cancelled the loan, {dates}',
-    loan_message: 'New message from {who}',
     loan_overdue_borrower: 'It was due back on {end}. Please give it back to {who}',
     request_new: '{who} is looking for this. Do you have one? ({community})',
     request_offered: "{who} has this: {item}. It's kept for you for two days",
@@ -770,7 +842,6 @@ export const NOTIFICATION_TEXTS: Record<Lang, Record<NotificationKind, string> &
     loan_declined: '{who} не може позичити, {dates}',
     loan_taken: 'Цими днями річ буде в когось іншого, {dates}. Можна попросити на інші дати',
     loan_cancelled: '{who} скасовує позику, {dates}',
-    loan_message: '{who} пише вам',
     loan_overdue_borrower: 'Час повернення минув {end}. {who} чекає на свою річ',
     request_new: '{who} шукає цю річ. Може, маєте? ({community})',
     request_offered: '{who} має те, що ви шукаєте: {item}. Два дні її притримають для вас',
@@ -778,13 +849,6 @@ export const NOTIFICATION_TEXTS: Record<Lang, Record<NotificationKind, string> &
     months: 'січня лютого березня квітня травня червня липня серпня вересня жовтня листопада грудня',
   },
 }
-
-/** What the other person writes back, a little later, when Olena sends a message. */
-export const REPLIES: Text[] = [
-  { en: 'Sounds good, see you then!', uk: 'Добре, домовились!' },
-  { en: 'Thanks! I will message you when I am home.', uk: 'Дякую! Напишу, коли буду вдома.' },
-  { en: 'Perfect, that works for me.', uk: 'Чудово, мені підходить.' },
-]
 
 /** What the pretend AI service sees in any photo. */
 export const PHOTO_GUESS: Record<Lang, { title: string; description: string; categoryId: string }> = {

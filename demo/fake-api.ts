@@ -40,6 +40,8 @@ import {
 
 const db = {
   settings: data.mySettings(),
+  /** Olena's own, which she can change in the settings. */
+  contacts: { ...PEOPLE[ME].contacts },
   communities: data.communities(),
   invites: data.invites(),
   items: data.items(),
@@ -90,6 +92,31 @@ function lang(): Lang {
 
 const nameOf = (who: PersonKey) => tr(PEOPLE[who].name, lang())
 const ref = (who: PersonKey) => ({ id: PEOPLE[who].id, name: nameOf(who) })
+/** How to reach someone. Komora has no chat, so lenders and borrowers get in touch this way. */
+const contactsOf = (who: PersonKey) => (who === ME ? { ...db.contacts } : { ...PEOPLE[who].contacts })
+
+/** Before someone lends or borrows, others must be able to get in touch with them. */
+function mustBeReachable() {
+  const { phone, telegram, whatsapp } = db.contacts
+  if (!phone && !telegram && !whatsapp) fail(409, 'contacts_needed')
+}
+
+const categoryKind = (id: string) => data.CATEGORIES.find((c) => c.id === id)?.kind ?? 'thing'
+
+// The same rules as the server's, in komora/fields.py.
+function phone(value: unknown) {
+  const text = String(value ?? '').trim()
+  const digits = text.replace(/\D/g, '').length
+  if (text && (!/^\+?[\d\s().-]+$/.test(text) || digits < 7 || digits > 15)) fail(422, 'unexpected' as ErrorCode)
+  return text
+}
+
+function telegramName(value: unknown) {
+  const text = String(value ?? '').trim().replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\/|^@/, '')
+  if (text && !/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(text)) fail(422, 'unexpected' as ErrorCode)
+  return text
+}
+
 const compareNames = (a: string, b: string) => a.toLowerCase().localeCompare(b.toLowerCase())
 
 function community(slug: string) {
@@ -210,6 +237,7 @@ function itemDetail(thing: DemoItem): ItemDetail {
           reported: !!suggestion.reportedAt,
         }
       : null,
+    contacts: contactsOf(thing.owner),
   }
 }
 
@@ -361,12 +389,8 @@ function loanDetail(loan: DemoLoan): LoanDetail {
   const waiting = lenderOf(loan) === ME && loan.status === 'requested'
   return {
     ...loanInfo(loan),
-    messages: loan.messages.map((m) => ({
-      id: m.id,
-      mine: m.author === ME,
-      text: tr(m.text, lang()),
-      created_at: m.createdAt,
-    })),
+    note: tr(loan.note, lang()),
+    contacts: contactsOf(lenderOf(loan) === ME ? loan.borrower : lenderOf(loan)),
     also_asked: waiting
       ? db.loans.filter(
           (other) =>
@@ -425,9 +449,11 @@ function accept(loan: DemoLoan) {
   }
 }
 
-function askToBorrow(itemId: string, body: { starts_on: string; ends_on: string; message?: string }) {
+function askToBorrow(itemId: string, body: { starts_on: string; ends_on: string; note?: string }) {
   const thing = visibleItem(itemId)
   if (thing.owner === ME) fail(403, 'forbidden')
+  mustBeReachable()
+  if (categoryKind(thing.categoryId) === 'help') fail(409, 'not_lent')
   if (body.starts_on < data.dayFromToday(-1)) fail(409, 'dates_passed')
   const kept = keptOffer(thing.id)
   if (kept && kept.request.author !== ME) fail(409, 'kept')
@@ -455,9 +481,7 @@ function askToBorrow(itemId: string, body: { starts_on: string; ends_on: string;
     status: 'requested',
     createdAt: new Date().toISOString(),
     finishedAt: null,
-    messages: body.message?.trim()
-      ? [{ id: newId(), author: ME, text: body.message.trim(), createdAt: new Date().toISOString() }]
-      : [],
+    note: (body.note ?? '').trim(),
   }
   db.loans.push(loan)
   if (kept) kept.offer.keptUntil = null // They had first go, and used it.
@@ -512,19 +536,6 @@ function changeLoan(id: string, action: string) {
     default:
       fail(404, 'not_found')
   }
-  return loanDetail(loan)
-}
-
-function sendMessage(id: string, text: string) {
-  const loan = myLoan(id)
-  if (!text.trim()) fail(422, 'unexpected' as ErrorCode)
-  loan.messages.push({ id: newId(), author: ME, text: text.trim(), createdAt: new Date().toISOString() })
-  const other = lenderOf(loan) === ME ? loan.borrower : lenderOf(loan)
-  later(4000, () => {
-    const reply = data.REPLIES[loan.messages.length % data.REPLIES.length]
-    loan.messages.push({ id: newId(), author: other, text: reply, createdAt: new Date().toISOString() })
-    notify({ kind: 'loan_message', actor: other, loan: loan.id })
-  })
   return loanDetail(loan)
 }
 
@@ -660,6 +671,7 @@ function me(): Person {
     telegram_loans: s.telegramLoans,
     telegram_requests: s.telegramRequests,
     on_leaderboard: s.onLeaderboard,
+    contacts: { ...db.contacts },
     admin: true,
   }
 }
@@ -774,6 +786,7 @@ function fillIn(thing: DemoItem, body: ItemBody) {
 }
 
 function createItem(body: ItemBody) {
+  mustBeReachable()
   const thing: DemoItem = {
     id: newId(),
     owner: ME,
@@ -945,6 +958,14 @@ route('PATCH', '/me', async ({ body }) => {
   if (change.telegram_loans != null) s.telegramLoans = change.telegram_loans
   if (change.telegram_requests != null) s.telegramRequests = change.telegram_requests
   if (change.on_leaderboard != null) s.onLeaderboard = change.on_leaderboard
+  if (change.contacts) {
+    const contacts = {
+      phone: phone(change.contacts.phone),
+      telegram: telegramName(change.contacts.telegram),
+      whatsapp: phone(change.contacts.whatsapp),
+    }
+    Object.assign(db.contacts, contacts)
+  }
   return me()
 })
 route('POST', '/me/telegram', () => {
@@ -1059,7 +1080,7 @@ route('POST', '/invites/{token}/accept', ({ params: [token] }) => {
 })
 
 route('GET', '/categories', () =>
-  data.CATEGORIES.map(({ id, en, uk }) => ({ id, names: { en, uk } })),
+  data.CATEGORIES.map(({ id, en, uk, kind }) => ({ id, names: { en, uk }, kind: kind ?? 'thing' })),
 )
 route('POST', '/categories/suggestion', async ({ body }) => {
   const { title, description } = await body()
@@ -1118,9 +1139,7 @@ route('GET', '/loans', () => {
 })
 route('POST', '/items/{item_id}/loans', async ({ params: [id], body }) => askToBorrow(id, await body()))
 route('GET', '/loans/{loan_id}', ({ params: [id] }) => loanDetail(myLoan(id)))
-route('POST', '/loans/{loan_id}/{action}', async ({ params: [id, action], body }) =>
-  action === 'messages' ? sendMessage(id, (await body()).text ?? '') : changeLoan(id, action),
-)
+route('POST', '/loans/{loan_id}/{action}', ({ params: [id, action] }) => changeLoan(id, action))
 
 route('GET', '/communities/{slug}/requests', ({ params: [slug] }) => {
   membership(slug)
