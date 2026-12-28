@@ -25,7 +25,8 @@ const englishPractice = id('a000', 24) // Help, not a thing to borrow.
 const taxAdvice = id('a000', 25)
 
 const PAGES = [
-  ['/', 'home'],
+  ['/', 'home'], // What Komora is, for everyone.
+  ['/communities', 'communities'],
   ['/c/sadova-12', 'community'],
   ['/c/sadova-12?q=drill', null],
   ['/c/sadova-12?q=%D0%BA%D1%96%D0%BD%D0%BE', 'search-by-meaning'], // кіно
@@ -120,6 +121,10 @@ for (const language of ['en', 'uk']) {
     if (!banner) problems.push(`${language} ${path}: no demo banner`)
     const main = (await page.locator('main').innerText()).trim()
     if (!main && path !== '/no-such-page') problems.push(`${language} ${path}: empty page`)
+    if (path === '/') {
+      const how = language === 'uk' ? 'Як це працює' : 'How it works'
+      if (!(await page.getByRole('heading', { name: how }).count())) problems.push(`${language} /: no "${how}"`)
+    }
     if (path !== '/no-such-page') await failures(page, language)
     else await page.evaluate(() => window.__demoFailures.splice(0))
     if (shot) await page.screenshot({ path: `${shots}/${language}-desktop-${shot}.png`, fullPage: true })
@@ -131,6 +136,7 @@ for (const language of ['en', 'uk']) {
 for (const language of ['en', 'uk']) {
   const { context, page } = await open(language, { width: 390, height: 844 })
   for (const [path, shot] of [
+    ['/', 'home'],
     ['/c/sadova-12', 'community'],
     [`/items/${drill}`, 'thing'],
     ['/loans', 'loans'],
@@ -289,6 +295,17 @@ for (const language of ['en', 'uk']) {
     await page.getByLabel('Telegram username').fill('@olena_koval_demo')
     await page.getByRole('button', { name: 'Save' }).click()
     await page.getByRole('button', { name: 'Ask to borrow' }).waitFor()
+  })
+
+  await step('the logo leads home, and from there to the communities', async () => {
+    await go('/loans')
+    await page.getByRole('banner').getByRole('link').first().click()
+    await page.waitForURL(`${base}/`)
+    await page.getByRole('heading', { name: 'How it works' }).waitFor()
+    await page.getByRole('link', { name: 'Open your communities' }).first().click()
+    await page.waitForURL(/\/communities$/)
+    await page.getByRole('heading', { name: 'Your communities' }).waitFor()
+    await page.getByRole('link', { name: /12 Sadova Street/ }).waitFor()
   })
 
   await step('sign out keeps the visitor in', async () => {
